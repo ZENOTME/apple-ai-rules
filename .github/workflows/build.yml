@@ -1,0 +1,49 @@
+name: Build Apple-AI MRS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Apple-AI.list
+      - build.sh
+      - .github/workflows/build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apple-ai-mrs
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+      - name: Install Mihomo
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/MetaCubeX/mihomo/releases/download/v1.19.33/mihomo-linux-amd64-v1-v1.19.33.gz \
+            --output mihomo.gz
+          echo '8ec92e7b2fdc6b853ba00156bab7e4e965c8b0d843b8c4ac8ab98795f02ad524  mihomo.gz' | sha256sum --check
+          gunzip mihomo.gz
+          chmod +x mihomo
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build and verify MRS
+        run: ./build.sh
+      - name: Publish MRS to main
+        run: |
+          git add -- Apple-AI.mrs
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Rebuild Apple-AI.mrs'
+          git push origin HEAD:main
